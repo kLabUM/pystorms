@@ -18,6 +18,9 @@ class beta(scenario):
     level : str
         difficulty level of the instrumentation, see
         :class:`pystorms.environment.environment`
+    seed : int, optional
+        seeds the faults drawn for levels 2 and 3 so that they repeat.
+        Left as None, they come from numpy's global random state
 
     Methods
     ----------
@@ -29,7 +32,7 @@ class beta(scenario):
 
     """
 
-    def __init__(self, version="1", level="1"):
+    def __init__(self, version="1", level="1", seed=None):
         self.version = validate_version(version, ("1",), "beta")
         self.level = validate_level(level)
 
@@ -40,7 +43,11 @@ class beta(scenario):
 
         # Create the environment based on the physical parameters defined in the config file
         self.env = environment(
-            self.config, ctrl=True, version=self.version, level=self.level
+            self.config,
+            ctrl=True,
+            version=self.version,
+            level=self.level,
+            seed=seed,
         )
 
         # Create an object for storing data

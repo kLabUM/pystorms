@@ -53,3 +53,7 @@ version = { attr = "pystorms.__version__" }
 
 [tool.setuptools.package-data]
 pystorms = ["networks/*.inp", "config/*.yaml"]
+
+[tool.pytest.ini_options]
+# the dojo harness lives beside the package and is not installed with it
+pythonpath = ["."]

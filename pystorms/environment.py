@@ -128,6 +128,10 @@ class environment:
         difficulty level. ``"1"`` reports the true state. ``"2"`` and ``"3"``
         draw sensor drift, calibration bias, reading noise and stuck actuators
         when the environment is built; ``"3"`` also draws sensor dropouts
+    seed : int, optional
+        seeds a private random generator for the faults and the reading noise
+        of levels 2 and 3. Left as None, they are drawn from numpy's global
+        random state, as before
 
     Attributes
     ----------
@@ -151,9 +155,17 @@ class environment:
         closes the swmm simulaton and start a new one with the predefined config file.
     """
 
-    def __init__(self, config, ctrl=True, binary=None, version="1", level="1"):
+    def __init__(
+        self, config, ctrl=True, binary=None, version="1", level="1", seed=None
+    ):
         self.version = str(version)
         self.level = validate_level(level)
+
+        # faults and reading noise come from this generator. RandomState(seed)
+        # produces the same stream as numpy.random.seed(seed), so both ways of
+        # seeding give the same faults
+        self.seed = seed
+        self._rng = np.random if seed is None else np.random.RandomState(seed)
 
         # control expects users to define the state and action space
         # this is required for querying state and setting control actions
@@ -210,10 +222,12 @@ class environment:
         return FEET_PER_METRE if self.sim.system_units == "US" else 1.0
 
     def _draw_faults(self):
-        r"""Draw the fault schedule for levels 2 and 3 from numpy's global RNG.
+        r"""Draw the fault schedule for levels 2 and 3.
 
-        The order of the draws is part of the interface: seeding numpy before
-        building a scenario reproduces the same faults.
+        Draws come from numpy's global RNG, or from a private generator when
+        the environment was built with a seed. The order of the draws is part
+        of the interface: ``seed=n`` and calling ``numpy.random.seed(n)``
+        before building a scenario give the same faults.
         """
         if self.level == "1":
             return
@@ -222,16 +236,16 @@ class environment:
         n_states = len(self.config["states"])
 
         # drift: a subset of the sensors drift, all at the same rate
-        drifting = np.random.choice(
+        drifting = self._rng.choice(
             [0, 1],
             size=n_states,
             p=[1 - faults["drift_chance"], faults["drift_chance"]],
         )
         rate = faults["drift_rate"] * self._length_scale()
-        self.drift_rates = drifting * np.random.uniform(*faults["drift_spread"]) * rate
+        self.drift_rates = drifting * self._rng.uniform(*faults["drift_spread"]) * rate
 
         # calibration bias, multiplicative, one per sensor
-        self.bias = np.random.uniform(*faults["bias"], size=n_states)
+        self.bias = self._rng.uniform(*faults["bias"], size=n_states)
 
         # sensor dropouts (level 3 only), then stuck actuators
         if faults["sensor_threshold"] is not None:
@@ -257,9 +271,9 @@ class environment:
 
         schedule = {}
         for ID in ids:
-            if np.random.rand() > threshold:
-                fault_duration = np.random.uniform(*duration)
-                fault_time = np.random.uniform(0.0, 1.0 - fault_duration)
+            if self._rng.rand() > threshold:
+                fault_duration = self._rng.uniform(*duration)
+                fault_time = self._rng.uniform(0.0, 1.0 - fault_duration)
                 stuck = start + span * fault_time
                 fix = stuck + span * fault_duration
                 schedule.setdefault(ID, []).append((stuck, fix))
@@ -332,7 +346,7 @@ class environment:
         elapsed_days = (now - self.sim.start_time).total_seconds() / 86400.0
         drift = self.drift_rates * elapsed_days
         sigma = faults["noise"] * NOISE_SIGMA * self._length_scale()
-        state = self.bias * state + drift + np.random.normal(0.0, sigma, state.shape)
+        state = self.bias * state + drift + self._rng.normal(0.0, sigma, state.shape)
 
         # a sensor that has dropped out reports zero
         if self.sensor_schedule is not None:

@@ -21,6 +21,9 @@ class gamma(scenario):
     level : str
         difficulty level of the instrumentation, see
         :class:`pystorms.environment.environment`
+    seed : int, optional
+        seeds the faults drawn for levels 2 and 3 so that they repeat.
+        Left as None, they come from numpy's global random state
 
     Methods
     ----------
@@ -31,7 +34,7 @@ class gamma(scenario):
     Objective : Route flows though the network such that they are below a threshold.
     """
 
-    def __init__(self, version="1", level="1"):
+    def __init__(self, version="1", level="1", seed=None):
         self.version = validate_version(version, ("1", "2"), "gamma")
         self.level = validate_level(level)
 
@@ -64,7 +67,11 @@ class gamma(scenario):
 
         # Create the environment based on the physical parameters
         self.env = environment(
-            self.config, ctrl=True, version=self.version, level=self.level
+            self.config,
+            ctrl=True,
+            version=self.version,
+            level=self.level,
+            seed=seed,
         )
 
         # Create an object for storing the data points

@@ -3,6 +3,19 @@
 All notable changes to pystorms are recorded here. Earlier releases are
 described on the [GitHub releases page](https://github.com/kLabUM/pystorms/releases).
 
+## Unreleased
+
+### Added
+
+- `seed` keyword on every scenario. The faults and reading noise of levels 2
+  and 3 are then drawn from a generator private to the scenario, so runs
+  repeat without touching numpy's global random state. `seed=n` gives the same
+  faults as calling `numpy.random.seed(n)` before building the scenario.
+- `dojo/`, a harness beside the package for comparing control algorithms under
+  one controller contract: a scenario specification, a scorer that runs each
+  episode in its own process, an append-only experiment ledger, and the theta
+  baseline controllers ported to the contract. See `dojo/README.md`.
+
 ## 2.0.0 - 2026-09-12
 
 ### Added

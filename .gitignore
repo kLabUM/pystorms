@@ -64,3 +64,6 @@ baseline_controllers/**/results/
 # IDEs and local builds
 .idea/
 build/
+
+# dojo experiment ledger and run files
+dojo/runs/
