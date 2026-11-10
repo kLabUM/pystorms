@@ -38,6 +38,10 @@ dependencies = [
   "swmmio>=0.6.11",
 ]
 
+[project.optional-dependencies]
+# what the dojo's comparison figure and classical search need
+dojo = ["matplotlib", "optuna", "pytest"]
+
 [project.urls]
 Homepage = "https://pystorms.netlify.app"
 Documentation = "https://pystorms.netlify.app"

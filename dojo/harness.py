@@ -18,7 +18,7 @@ import traceback
 
 import numpy as np
 
-from dojo import ledger
+from dojo import ledger, storms
 from dojo.contract import file_sha256, load_controller
 from dojo.spec import DEFAULT_CONTROL_INTERVAL, scenario_class, spec_from_env
 
@@ -99,6 +99,8 @@ def run_episode(
     seed=None,
     params=None,
     control_interval=DEFAULT_CONTROL_INTERVAL,
+    event=None,
+    trace_path=None,
 ):
     r"""Run one event with one controller in this process.
 
@@ -117,6 +119,12 @@ def run_episode(
     control_interval : float
         seconds of simulated time between control decisions. The settings are
         held in between
+    event : dict, optional
+        a storm, ``{"name": str, "intensities": [...]}``, to run in place of
+        the event the scenario ships with. See :mod:`dojo.storms`
+    trace_path : str or pathlib.Path, optional
+        write a CSV with one row per decision: the observation, the settings
+        chosen and the true value of every performance target
 
     Returns
     -------
@@ -132,11 +140,12 @@ def run_episode(
         "version": str(version),
         "level": str(level),
         "seed": seed,
-        "event": "default",
+        "event": event["name"] if event else "default",
         "control_interval": float(control_interval),
     }
     started = clock.perf_counter()
-    env = scenario_class(scenario)(version=version, level=level, seed=seed)
+    env = _build(scenario, version, level, seed, event)
+    trace = []
     try:
         spec = spec_from_env(env, control_interval)
         agent = load_controller(controller)
@@ -160,6 +169,8 @@ def run_episode(
                 actions, n_clipped = _check_actions(raw, spec)
                 clipped += n_clipped
                 decisions += 1
+                if trace_path is not None:
+                    trace.append(_trace_row(env, now, observation, actions))
                 while next_decision <= now:
                     next_decision += interval
             done = env.step(actions)
@@ -183,7 +194,48 @@ def run_episode(
     finally:
         env.terminate()
         card["wall_seconds"] = clock.perf_counter() - started
+        if trace_path is not None and trace:
+            _write_trace(trace_path, env, trace)
     return card
+
+
+def _build(scenario, version, level, seed, event):
+    r"""Build the scenario, driven by *event* when one is given."""
+    cls = scenario_class(scenario)
+    if event is None:
+        return cls(version=version, level=level, seed=seed)
+
+    # the scenario asks its module for the network, so hand it the storm's.
+    # Version 2 rewrites are then applied on top of it as usual
+    network = storms.write_network(scenario, event)
+    module = sys.modules[cls.__module__]
+    original = module.load_network
+    module.load_network = lambda name: network
+    try:
+        return cls(version=version, level=level, seed=seed)
+    finally:
+        module.load_network = original
+
+
+def _trace_row(env, now, observation, actions):
+    targets = [
+        float(env.env.methods[entry[1]](entry[0])) for entry in env.config["performance_targets"]
+    ]
+    settings = [float("nan")] * len(env.config["action_space"]) if actions is None else actions
+    return [now.isoformat()] + list(map(float, observation)) + list(map(float, settings)) + targets
+
+
+def _write_trace(path, env, rows):
+    header = (
+        ["time"]
+        + ["obs_{0}_{1}".format(entry[1], entry[0]) for entry in env.config["states"]]
+        + ["setting_{0}".format(ID) for ID in env.config["action_space"]]
+        + ["{0}_{1}".format(entry[1], entry[0]) for entry in env.config["performance_targets"]]
+    )
+    with open(path, "w") as fh:
+        fh.write(",".join(header) + "\n")
+        for row in rows:
+            fh.write(row[0] + "," + ",".join("{0:.5g}".format(v) for v in row[1:]) + "\n")
 
 
 def _episode_in_subprocess(job, timeout):
@@ -210,7 +262,7 @@ def _episode_in_subprocess(job, timeout):
             "version": job["version"],
             "level": job["level"],
             "seed": job["seed"],
-            "event": "default",
+            "event": job["event"]["name"] if job.get("event") else "default",
         }
         try:
             done = subprocess.run(
@@ -242,6 +294,8 @@ def evaluate(
     seeds=(0,),
     params=None,
     control_interval=DEFAULT_CONTROL_INTERVAL,
+    events=None,
+    trace_dir=None,
     workers=None,
     timeout=DEFAULT_TIMEOUT,
     ledger_path=None,
@@ -249,8 +303,8 @@ def evaluate(
 ):
     r"""Score a controller on a scenario and record the result.
 
-    One episode is run per level, and at levels 2 and 3 one per seed. The
-    score is the mean over the episodes; lower is better.
+    One episode is run per storm and level, and at levels 2 and 3 one per
+    seed. The score is the mean over the episodes; lower is better.
 
     Parameters
     ----------
@@ -271,6 +325,10 @@ def evaluate(
         used when it exists
     control_interval : float
         seconds of simulated time between control decisions
+    events : sequence of dict, optional
+        storms to run in place of the event the scenario ships with
+    trace_dir : str or pathlib.Path, optional
+        write one decision trace per episode into this directory
     workers : int, optional
         episodes to run at once. Defaults to the number of episodes, capped
         at the number of processors
@@ -292,10 +350,10 @@ def evaluate(
     params, params_source = _resolve_params(controller, scenario, version, params)
 
     jobs = []
-    for level in levels:
-        for seed in [None] if str(level) == "1" else list(seeds):
-            jobs.append(
-                {
+    for event in list(events) if events else [None]:
+        for level in levels:
+            for seed in [None] if str(level) == "1" else list(seeds):
+                job = {
                     "controller": str(controller),
                     "scenario": scenario,
                     "version": str(version),
@@ -303,8 +361,16 @@ def evaluate(
                     "seed": seed,
                     "params": params,
                     "control_interval": float(control_interval),
+                    "event": event,
                 }
-            )
+                if trace_dir is not None:
+                    name = "trace_{0}_L{1}{2}.csv".format(
+                        event["name"] if event else "default",
+                        level,
+                        "" if seed is None else "_s{0}".format(seed),
+                    )
+                    job["trace_path"] = str(pathlib.Path(trace_dir).resolve() / name)
+                jobs.append(job)
     if not jobs:
         raise ValueError("nothing to run: no levels given")
 

@@ -67,3 +67,6 @@ build/
 
 # dojo experiment ledger and run files
 dojo/runs/
+
+# advisor-only notes, kept out of the public repository
+dojo/guide/private/

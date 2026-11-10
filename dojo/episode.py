@@ -24,7 +24,7 @@ def main(job_file, out_file):
             "version": job.get("version"),
             "level": job.get("level"),
             "seed": job.get("seed"),
-            "event": "default",
+            "event": job["event"]["name"] if job.get("event") else "default",
             "error": traceback.format_exc(limit=6),
         }
     with open(out_file, "w") as fh:

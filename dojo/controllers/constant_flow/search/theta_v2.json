@@ -1,0 +1,12 @@
+{
+  "params": {
+    "flows": [
+      0.37408036651495935,
+      0.3565755957796147
+    ]
+  },
+  "training_relative_cost": 0.98035534074854,
+  "trials": 250,
+  "seed": 0,
+  "sampler": "optuna TPE"
+}

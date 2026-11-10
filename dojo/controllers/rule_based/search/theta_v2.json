@@ -1,0 +1,10 @@
+{
+  "params": {
+    "start": 0.8699017598996243,
+    "full": 1.4984102010347538
+  },
+  "training_relative_cost": 0.7345779486336054,
+  "trials": 250,
+  "seed": 0,
+  "sampler": "optuna TPE"
+}

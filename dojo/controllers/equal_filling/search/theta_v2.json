@@ -1,0 +1,10 @@
+{
+  "params": {
+    "release": 0.7144527626143229,
+    "tolerance": 0.31910482441511473
+  },
+  "training_relative_cost": 0.980149696362609,
+  "trials": 250,
+  "seed": 0,
+  "sampler": "optuna TPE"
+}

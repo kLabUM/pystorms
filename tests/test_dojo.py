@@ -7,12 +7,15 @@ import numpy as np
 import pytest
 
 import pystorms
-from dojo import contract, harness, ledger, spec
+from dojo import contract, harness, ledger, loop, spec, storms
 
-CONTROLLERS = pathlib.Path(__file__).resolve().parent.parent / "dojo" / "controllers"
-UNCONTROLLED = CONTROLLERS / "uncontrolled" / "controller.py"
-CONSTANT_FLOW = CONTROLLERS / "constant_flow" / "controller.py"
-EQUAL_FILLING = CONTROLLERS / "equal_filling" / "controller.py"
+DOJO = pathlib.Path(__file__).resolve().parent.parent / "dojo"
+UNCONTROLLED = DOJO / "controllers" / "uncontrolled" / "controller.py"
+# the constant flow controller and parameters of the pystorms 2.0 baselines,
+# frozen so the tests do not move when the controllers are tuned
+CONSTANT_FLOW = DOJO / "reference" / "2.0_tuned" / "constant_flow.py"
+CONSTANT_FLOW_PARAMS = DOJO / "reference" / "2.0_tuned" / "constant_flow_theta_v2.json"
+TRAIN_STORMS = DOJO / "events" / "theta_train.json"
 
 
 def write_controller(tmp_path, body, name="controller.py"):
@@ -120,23 +123,13 @@ def test_uncontrolled_theta_matches_the_published_score():
     assert card["components"]["flow"]["8"]["max"] > 0.5
 
 
-def test_tuned_baselines_reproduce_their_recorded_cost():
-    # the 2.0 optimisation recorded these costs before the scenario's
-    # scaling of ten: baseline_controllers/theta/v2/optimal_*_cost.txt
+def test_tuned_baseline_reproduces_its_recorded_cost():
+    # the 2.0 optimisation recorded this cost before the scenario's scaling
+    # of ten: baseline_controllers/theta/v2/optimal_constant_flows_cost.txt
     constant = harness.run_episode(
-        CONSTANT_FLOW,
-        "theta",
-        version="2",
-        params=json.loads((CONSTANT_FLOW.parent / "params" / "theta_v2.json").read_text()),
-    )
-    filling = harness.run_episode(
-        EQUAL_FILLING,
-        "theta",
-        version="2",
-        params=json.loads((EQUAL_FILLING.parent / "params" / "theta_v2.json").read_text()),
+        CONSTANT_FLOW, "theta", version="2", params=json.loads(CONSTANT_FLOW_PARAMS.read_text())
     )
     assert constant["score"] == pytest.approx(5433.3, rel=1e-3)
-    assert filling["score"] == pytest.approx(5470.8, rel=1e-3)
 
 
 def test_controller_sees_only_the_observation(tmp_path):
@@ -216,7 +209,7 @@ def test_a_crashing_controller_is_reported_and_the_simulation_closed(tmp_path):
 
 
 def test_faulted_episode_repeats_with_the_same_seed():
-    params = json.loads((CONSTANT_FLOW.parent / "params" / "theta_v2.json").read_text())
+    params = json.loads(CONSTANT_FLOW_PARAMS.read_text())
     scores = [
         harness.run_episode(CONSTANT_FLOW, "theta", version="2", level="3", seed=3, params=params)[
             "score"
@@ -235,6 +228,7 @@ def test_evaluate_runs_episodes_in_subprocesses_and_writes_the_ledger(tmp_path):
         version="2",
         levels=("1", "2"),
         seeds=(0, 1),
+        params=CONSTANT_FLOW_PARAMS,
         ledger_path=book,
         note="test",
     )
@@ -246,14 +240,14 @@ def test_evaluate_runs_episodes_in_subprocesses_and_writes_the_ledger(tmp_path):
         ("2", 1),
     ]
     assert result["score"] == pytest.approx(np.mean([card["score"] for card in result["episodes"]]))
-    assert result["params_source"] == "dojo/controllers/constant_flow/params/theta_v2.json"
+    assert result["params_source"] == "dojo/reference/2.0_tuned/constant_flow_theta_v2.json"
 
     entries = ledger.read(book)
     assert len(entries) == 1
     entry = entries[0]
     assert entry["score"] == result["score"]
     assert entry["note"] == "test"
-    assert entry["controller"] == "dojo/controllers/constant_flow/controller.py"
+    assert entry["controller"] == "dojo/reference/2.0_tuned/constant_flow.py"
     assert len(entry["harness_sha256"]) == 64
     assert len(entry["episodes"]) == 3
 
@@ -282,3 +276,158 @@ def test_evaluate_times_out(tmp_path):
     )
     result = harness.evaluate(path, "theta", timeout=3, ledger_path=tmp_path / "ledger.jsonl")
     assert result["status"] == "timeout"
+
+
+# -------------------------------------------------------------------- storms
+def test_storm_replaces_the_rainfall():
+    events = {storm["name"]: storm for storm in storms.load(TRAIN_STORMS)}
+    design = harness.run_episode(UNCONTROLLED, "theta", version="2", event=events["design"])
+    light = harness.run_episode(UNCONTROLLED, "theta", version="2", event=events["light"])
+    shipped = harness.run_episode(UNCONTROLLED, "theta", version="2")
+    assert design["event"] == "design" and shipped["event"] == "default"
+    # the design storm is the rainfall theta ships with
+    assert design["score"] == pytest.approx(shipped["score"], rel=1e-6)
+    assert light["score"] < 0.2 * design["score"]
+
+
+def test_storms_are_only_available_where_supported():
+    with pytest.raises(NotImplementedError):
+        storms.write_network("gamma", {"name": "x", "intensities": [1.0]})
+
+
+def test_storm_file_is_validated(tmp_path):
+    path = tmp_path / "storms.json"
+    path.write_text(json.dumps([{"name": "a b", "intensities": [1.0]}]))
+    with pytest.raises(ValueError):
+        storms.load(path)
+    path.write_text(json.dumps([{"name": "a", "intensities": [1.0]}, {"name": "a", "intensities": [2.0]}]))
+    with pytest.raises(ValueError):
+        storms.load(path)
+
+
+def test_trace_has_one_row_per_decision(tmp_path):
+    trace = tmp_path / "trace.csv"
+    card = harness.run_episode(UNCONTROLLED, "theta", trace_path=trace)
+    lines = trace.read_text().splitlines()
+    assert lines[0] == (
+        "time,obs_depthN_P1,obs_depthN_P2,setting_1,setting_2,flow_8,flooding_P1,flooding_P2"
+    )
+    assert len(lines) == card["decisions"] + 1
+
+
+# ---------------------------------------------------------------------- loop
+RULE = (
+    "class Controller(Base):\n"
+    "    def reset(self, spec, params):\n"
+    "        self.opening = params['opening']\n\n"
+    "    def act(self, observation, time):\n"
+    "        return [self.opening, self.opening]\n"
+)
+
+
+@pytest.fixture
+def run(tmp_path, monkeypatch):
+    """A tuning run on a throwaway controller, kept out of dojo/runs."""
+    monkeypatch.setattr(loop, "RUNS", tmp_path / "runs")
+    folder = tmp_path / "controller"
+    (folder / "params").mkdir(parents=True)
+    write_controller(folder, RULE)
+    params = folder / "params" / "theta_v2.json"
+    params.write_text(json.dumps({"opening": 1.0}))
+    start = loop.start("trial", folder, "theta", "2", TRAIN_STORMS, budget=2)
+    return folder / "controller.py", params, start
+
+
+def test_start_scores_the_controller_against_uncontrolled(run):
+    controller, _, start = run
+    # the starting point and the log are copied into the controller folder
+    saved = controller.parent / "out_of_box"
+    assert json.loads((saved / "params.json").read_text()) == {"opening": 1.0}
+    log = (controller.parent / "experiments" / "theta_v2.jsonl").read_text().splitlines()
+    assert len(log) == 1 and json.loads(log[0])["note"] == "starting point"
+    # valves held open are the uncontrolled network
+    assert start["objective"] == pytest.approx(1.0, abs=1e-6)
+    assert set(start["storms"]) == {"design", "light", "heavy", "long"}
+    assert start["decision"] == "keep"
+
+
+def test_better_is_kept_worse_is_restored_and_the_budget_ends(run):
+    controller, params, _ = run
+
+    # nearly closed valves flood: worse, so the files are put back
+    params.write_text(json.dumps({"opening": 0.01}))
+    worse = loop.experiment("trial", "nearly closed")
+    assert worse["decision"] == "discard"
+    assert worse["objective"] > 1.0
+    assert json.loads(params.read_text()) == {"opening": 1.0}
+
+    # a controller that fails is discarded too, and the code is restored
+    controller.write_text("this is not python")
+    failed = loop.experiment("trial", "broken")
+    assert failed["decision"] == "discard" and failed["objective"] is None
+    assert "class Controller" in controller.read_text()
+    assert failed["remaining"] == 0
+
+    with pytest.raises(RuntimeError):
+        loop.experiment("trial", "one too many")
+
+    state = loop.status("trial")
+    assert state["used"] == 2 and state["best"] == pytest.approx(1.0, abs=1e-6)
+    assert [entry["decision"] for entry in state["experiments"]] == ["keep", "discard", "discard"]
+
+
+def test_an_improvement_becomes_the_new_best(tmp_path, monkeypatch):
+    monkeypatch.setattr(loop, "RUNS", tmp_path / "runs")
+    folder = tmp_path / "controller"
+    (folder / "params").mkdir(parents=True)
+    write_controller(folder, RULE)
+    params = folder / "params" / "theta_v2.json"
+
+    # start from nearly closed valves, which flood
+    params.write_text(json.dumps({"opening": 0.01}))
+    start = loop.start("trial", folder, "theta", "2", TRAIN_STORMS, budget=1)
+    assert start["objective"] > 1.0
+
+    params.write_text(json.dumps({"opening": 1.0}))
+    entry = loop.experiment("trial", "open the valves")
+    assert entry["decision"] == "keep"
+    assert entry["best"] == pytest.approx(1.0, abs=1e-6)
+    assert json.loads(params.read_text()) == {"opening": 1.0}
+    best = tmp_path / "runs" / "trial" / "best" / "params.json"
+    assert json.loads(best.read_text()) == {"opening": 1.0}
+
+
+# ------------------------------------------------------------------- compare
+def test_compare_scores_each_stage_and_draws_the_figure(run, tmp_path):
+    from dojo import compare
+
+    controller, params, _ = run
+    # tune by hand: half open valves become the "tuned" stage
+    params.write_text(json.dumps({"opening": 0.5}))
+    folder = controller.parent
+    (folder / "search").mkdir()
+    (folder / "search" / "theta_v2.json").write_text(json.dumps({"params": {"opening": 0.8}}))
+
+    root = tmp_path / "controllers"
+    root.mkdir()
+    folder.rename(root / "rule")
+    result = compare.compare("theta", "2", TRAIN_STORMS, controllers=root)
+
+    stages = result["controllers"]["rule"]
+    assert set(stages) == {"out_of_box", "search", "tuned"}
+    assert stages["out_of_box"]["relative_cost"] == pytest.approx(1.0, abs=1e-6)
+    assert set(stages["tuned"]["storms"]) == {"design", "light", "heavy", "long"}
+    assert "rule" in compare.table(result)
+
+    pytest.importorskip("matplotlib")
+    figure = tmp_path / "figure.png"
+    compare.plot(result, figure)
+    assert figure.stat().st_size > 0
+
+
+def test_compare_skips_folders_without_parameters(tmp_path):
+    from dojo import compare
+
+    (tmp_path / "empty").mkdir()
+    result = compare.compare("theta", "2", TRAIN_STORMS, controllers=tmp_path)
+    assert result["controllers"] == {}

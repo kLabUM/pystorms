@@ -4,12 +4,21 @@
     python -m dojo eval --controller dojo/controllers/constant_flow/controller.py \
         --scenario theta --version 2 --levels 1 2 3 --seeds 0 1 2
     python -m dojo ledger
+
+    python -m dojo start --run pid --controller-dir dojo/controllers/pid \
+        --scenario theta --version 2 --storms dojo/events/theta_train.json --budget 25
+    python -m dojo experiment --run pid --note "raise the setpoint to 0.7"
+    python -m dojo status --run pid
+    python -m dojo search --controller-dir dojo/controllers/pid --scenario theta \\
+        --version 2 --storms dojo/events/theta_train.json --trials 250
+    python -m dojo compare --scenario theta --version 2 \\
+        --storms dojo/events/theta_heldout.json --plot comparison.png
 """
 import argparse
 import json
 import sys
 
-from dojo import ledger
+from dojo import ledger, loop, storms
 from dojo.harness import DEFAULT_TIMEOUT, evaluate
 from dojo.spec import DEFAULT_CONTROL_INTERVAL, SCENARIOS, describe
 
@@ -32,6 +41,7 @@ def _parser():
         "--seeds", nargs="+", type=int, default=[0], help="fault seeds for levels 2 and 3"
     )
     run.add_argument("--params", help="JSON file of controller parameters")
+    run.add_argument("--storms", help="JSON file of storms to run in place of the shipped event")
     run.add_argument(
         "--interval",
         type=float,
@@ -43,6 +53,41 @@ def _parser():
     run.add_argument("--ledger", help="ledger file, default dojo/runs/ledger.jsonl")
     run.add_argument("--note", default="", help="one line describing the experiment")
     run.add_argument("--json", action="store_true", help="print the full result as JSON")
+
+    begin = commands.add_parser("start", help="begin a tuning run")
+    begin.add_argument("--run", required=True, help="name of the run")
+    begin.add_argument("--controller-dir", required=True)
+    begin.add_argument("--scenario", required=True, choices=SCENARIOS)
+    begin.add_argument("--version", default="1")
+    begin.add_argument("--storms", required=True, help="JSON file of training storms")
+    begin.add_argument("--budget", type=int, required=True, help="experiments allowed")
+
+    trial = commands.add_parser(
+        "experiment", help="score the controller as it stands; keep it or restore the best"
+    )
+    trial.add_argument("--run", required=True)
+    trial.add_argument("--note", required=True, help="what was changed and why")
+
+    state = commands.add_parser("status", help="show a tuning run")
+    state.add_argument("--run", required=True)
+
+    hunt = commands.add_parser(
+        "search", help="classical parameter search on a controller's out of the box code"
+    )
+    hunt.add_argument("--controller-dir", required=True)
+    hunt.add_argument("--scenario", required=True, choices=SCENARIOS)
+    hunt.add_argument("--version", default="1")
+    hunt.add_argument("--storms", required=True, help="JSON file of training storms")
+    hunt.add_argument("--trials", type=int, default=250)
+    hunt.add_argument("--seed", type=int, default=0)
+
+    versus = commands.add_parser("compare", help="score every controller at every stage of tuning")
+    versus.add_argument("--scenario", required=True, choices=SCENARIOS)
+    versus.add_argument("--version", default="1")
+    versus.add_argument("--storms", required=True, help="JSON file of storms to score on")
+    versus.add_argument("--controllers", nargs="+", help="controller folders to include")
+    versus.add_argument("--plot", help="write the comparison figure to this file")
+    versus.add_argument("--json", dest="json_path", help="write the scores to this file")
 
     log = commands.add_parser("ledger", help="list recorded evaluations")
     log.add_argument("--ledger", help="ledger file, default dojo/runs/ledger.jsonl")
@@ -59,6 +104,61 @@ def main(argv=None):
 
     if args.command == "describe":
         print(json.dumps(describe(args.scenario, args.version, args.level), indent=2))
+        return 0
+
+    if args.command == "start":
+        entry = loop.start(
+            args.run, args.controller_dir, args.scenario, args.version, args.storms, args.budget
+        )
+        print(loop.render(entry))
+        return 0
+
+    if args.command == "experiment":
+        try:
+            entry = loop.experiment(args.run, args.note)
+        except RuntimeError as error:
+            print(error, file=sys.stderr)
+            return 2
+        print(loop.render(entry))
+        return 0
+
+    if args.command == "status":
+        state = loop.status(args.run)
+        print(
+            "run {0}: {1} of {2} experiments used, best relative cost {3:.6g}".format(
+                args.run, state["used"], state["run"]["budget"], state["best"]
+            )
+        )
+        for entry in state["experiments"]:
+            print(
+                "{0:>3}  {1:>12}  {2:<8} {3}".format(
+                    entry["index"],
+                    "failed" if entry["objective"] is None else "{0:.6g}".format(entry["objective"]),
+                    entry["decision"],
+                    entry["note"],
+                )
+            )
+        return 0
+
+    if args.command == "search":
+        from dojo import search
+
+        record = search.search_controller(
+            args.controller_dir, args.scenario, args.version, args.storms, args.trials, args.seed
+        )
+        print(json.dumps(record, indent=2))
+        return 0
+
+    if args.command == "compare":
+        from dojo import compare
+
+        result = compare.compare(args.scenario, args.version, args.storms, args.controllers)
+        print(compare.table(result))
+        if args.json_path:
+            with open(args.json_path, "w") as fh:
+                json.dump(result, fh, indent=2)
+        if args.plot:
+            print("figure written to {0}".format(compare.plot(result, args.plot)))
         return 0
 
     if args.command == "ledger":
@@ -83,6 +183,7 @@ def main(argv=None):
         levels=args.levels,
         seeds=args.seeds,
         params=args.params,
+        events=storms.load(args.storms) if args.storms else None,
         control_interval=args.interval,
         workers=args.workers,
         timeout=args.timeout,
@@ -94,7 +195,8 @@ def main(argv=None):
     else:
         for card in result["episodes"]:
             print(
-                "level {0}  seed {1!s:>4}  {2:>12}  {3}".format(
+                "{0:<12} level {1}  seed {2!s:>4}  {3:>12}  {4}".format(
+                    card["event"],
                     card["level"],
                     card["seed"],
                     _score(card["score"]),
