@@ -1,35 +1,43 @@
-# This workflow will install Python dependencies, run tests and lint with a variety of Python versions
-# For more information see: https://help.github.com/actions/language-and-framework-guides/using-python-with-github-actions
+# Installs the package and runs the test suite across the supported
+# Python versions. uv provides both the interpreters and the resolver, so
+# no separate Python setup step is needed.
 
 name: pystorms
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, 'release/**' ]
   pull_request:
     branches: [ master ]
 
 jobs:
-  build:
-
-    runs-on: macOS-latest
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: [3.9]
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
 
     steps:
-    - uses: actions/checkout@v2
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v2
+    - uses: actions/checkout@v7
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v10.0.1
       with:
-        python-version: ${{ matrix.python-version }}
-    - name: Install dependencies
-      run: |
-        brew install libomp
-        python -m pip install --upgrade pip
-        python -m pip install .
-        python -m pip install pytest
-    - name: Test with pytest
-      run: |
-        pytest
+        enable-cache: true
+        cache-dependency-glob: pyproject.toml
+
+    # only-managed keeps every job on a uv supplied interpreter. Without it
+    # uv picks up whatever the runner image preinstalled, and macOS ships an
+    # Apple signed Python whose hardened runtime refuses to load the ad hoc
+    # signed dylib inside the swmm-toolkit wheel.
+    - name: Create the environment
+      run: uv venv --python ${{ matrix.python-version }} --python-preference only-managed
+
+    - name: Install pystorms and test dependencies
+      run: uv pip install . pytest
+
+    - name: Run the test suite
+      run: uv run --no-sync pytest -v
