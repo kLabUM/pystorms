@@ -53,11 +53,7 @@ class zeta(scenario):
 
         # Create the environment based on the physical parameters
         self.env = environment(
-            self.config,
-            ctrl=True,
-            version=self.version,
-            level=self.level,
-            seed=seed,
+            self.config, ctrl=True, version=self.version, level=self.level, seed=seed
         )
 
         self.penalty_weight = {

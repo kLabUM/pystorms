@@ -43,11 +43,7 @@ class beta(scenario):
 
         # Create the environment based on the physical parameters defined in the config file
         self.env = environment(
-            self.config,
-            ctrl=True,
-            version=self.version,
-            level=self.level,
-            seed=seed,
+            self.config, ctrl=True, version=self.version, level=self.level, seed=seed
         )
 
         # Create an object for storing data

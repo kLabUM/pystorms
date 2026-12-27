@@ -105,11 +105,7 @@ class delta(scenario):
 
         # Create the environment based on the physical parameters
         self.env = environment(
-            self.config,
-            ctrl=True,
-            version=self.version,
-            level=self.level,
-            seed=seed,
+            self.config, ctrl=True, version=self.version, level=self.level, seed=seed
         )
 
         # Create an object for storing the data points

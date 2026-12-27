@@ -68,11 +68,7 @@ class epsilon(scenario):
 
         # Create the env based on the config file
         self.env = environment(
-            self.config,
-            ctrl=True,
-            version=self.version,
-            level=self.level,
-            seed=seed,
+            self.config, ctrl=True, version=self.version, level=self.level, seed=seed
         )
 
         # Create an object for storing data

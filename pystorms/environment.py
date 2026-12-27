@@ -131,7 +131,7 @@ class environment:
     seed : int, optional
         seeds a private random generator for the faults and the reading noise
         of levels 2 and 3. Left as None, they are drawn from numpy's global
-        random state, as before
+        random state
 
     Attributes
     ----------
