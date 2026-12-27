@@ -177,6 +177,62 @@ def test_faults_are_reproducible_with_a_seed():
     assert first[3] == second[3]
 
 
+def faults(env):
+    return (
+        env.env.drift_rates.tolist(),
+        env.env.bias.tolist(),
+        env.env.actuator_schedule,
+        env.env.sensor_schedule,
+    )
+
+
+def test_seed_repeats_faults_and_noise():
+    readings = []
+    drawn = []
+    for _ in range(2):
+        with pystorms.scenarios.theta(level="3", seed=11) as env:
+            drawn.append(faults(env))
+            for _ in range(50):
+                env.step(np.ones(2))
+            readings.append(env.state())
+    assert drawn[0] == drawn[1]
+    assert np.array_equal(readings[0], readings[1])
+
+
+def test_seed_matches_seeding_numpy_globally():
+    with pystorms.scenarios.theta(level="3", seed=5) as env:
+        private = faults(env)
+    np.random.seed(5)
+    with pystorms.scenarios.theta(level="3") as env:
+        shared = faults(env)
+    assert private == shared
+
+
+def test_seeded_scenario_leaves_the_global_generator_alone():
+    np.random.seed(0)
+    expected = np.random.rand()
+    np.random.seed(0)
+    with pystorms.scenarios.theta(level="3", seed=5) as env:
+        env.state()
+    assert np.random.rand() == expected
+
+
+def test_different_seeds_draw_different_faults():
+    with pystorms.scenarios.theta(level="3", seed=1) as env:
+        first = faults(env)
+    with pystorms.scenarios.theta(level="3", seed=2) as env:
+        second = faults(env)
+    assert first != second
+
+
+@pytest.mark.parametrize(
+    "name", ["alpha", "beta", "gamma", "delta", "epsilon", "theta", "zeta"]
+)
+def test_every_scenario_passes_the_seed_on(name):
+    with getattr(pystorms.scenarios, name)(level="2", seed=3) as env:
+        assert env.env.seed == 3
+
+
 @pytest.mark.parametrize("level", ["2", "3"])
 def test_degraded_readings_are_finite_and_differ_from_the_truth(level):
     np.random.seed(1)

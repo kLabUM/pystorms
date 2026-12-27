@@ -17,6 +17,10 @@ described on the [GitHub releases page](https://github.com/kLabUM/pystorms/relea
   `"3"` intensifies all of that and adds sensors that drop out. Faults are drawn
   from numpy's global random state when the scenario is built, so seeding
   before construction reproduces them.
+- `seed` keyword on every scenario. The faults and reading noise of levels 2
+  and 3 are then drawn from a generator private to the scenario, so runs
+  repeat without touching numpy's global random state. `seed=n` gives the same
+  faults as calling `numpy.random.seed(n)` before building the scenario.
 - `scenario.terminate()` and context manager support (`with
   pystorms.scenarios.theta() as env:`), so an episode that stops early can be
   closed and the next scenario built in the same process.

@@ -114,12 +114,13 @@ What the levels do, in detail:
 - Each valve has a 60 percent chance at level 2 and an 80 percent chance at level 3 of sticking once, for a random window of 10 to 30 percent (level 2) or 20 to 50 percent (level 3) of the event. A stuck valve keeps the position it had when it stuck.
 - At level 3 each sensor has an 80 percent chance of dropping out once, for 5 to 20 percent of the event. A dropped out sensor reports exactly zero.
 
-The fault schedule is available on `env.env` as `drift_rates`, `bias`, `actuator_schedule` and `sensor_schedule`. It is drawn from numpy's global random state, so seed it before building a scenario if you need a level 2 or level 3 comparison to be repeatable:
+The fault schedule is available on `env.env` as `drift_rates`, `bias`, `actuator_schedule` and `sensor_schedule`. Pass `seed` to make a level 2 or level 3 comparison repeatable. The faults and the reading noise then come from a generator private to the scenario:
 
 ```python
-np.random.seed(42)
-env = pystorms.scenarios.theta(level="3")
+env = pystorms.scenarios.theta(level="3", seed=42)
 ```
+
+Without `seed` they are drawn from numpy's global random state, and `np.random.seed(42)` before building the scenario gives the same faults as `seed=42`.
 
 The version 2 scenarios, the difficulty levels and a set of baseline controllers are described in the accompanying manuscript; see [`baseline_controllers`](baseline_controllers) for the controller implementations and tuned parameters.
 
