@@ -10,7 +10,7 @@ It is a natural extension of the Open-Storm's mission to open up and ease access
  Our initial efforts allowed us to develop open source and free tools for anyone to be able to deploy flood sensors, measure green infrastructure, or even control storm or sewer systems.
  Now we have developed a tool to be able to test the performance of algorithms used to coordinate these different sensing and control technologies that have been deployed throughout urban water systems.    
 
-For the motivation behind this effort, we refer the reader to our manuscript [*pystorms*](https://dl.acm.org/citation.cfm?id=3313336). In general, this repo provides a library of `scenarios` that are built to allow for systematic quantitative evaluation of stormwater control algorithms.
+For the motivation behind this effort, we refer the reader to our manuscript [*pystorms*](https://doi.org/10.1016/j.envsoft.2023.105635). In general, this repo provides a library of `scenarios` that are built to allow for systematic quantitative evaluation of stormwater control algorithms.
 
 The project website and detailed documentation are at [pystorms.netlify.app](https://pystorms.netlify.app).
 
@@ -122,7 +122,7 @@ env = pystorms.scenarios.theta(level="3", seed=42)
 
 Without `seed` they are drawn from numpy's global random state, and `np.random.seed(42)` before building the scenario gives the same faults as `seed=42`.
 
-The version 2 scenarios, the difficulty levels and a set of baseline controllers are described in the accompanying manuscript; see [`baseline_controllers`](baseline_controllers) for the controller implementations and tuned parameters.
+The version 2 scenarios, the difficulty levels and a set of baseline controllers are described in [Dantzer et al. (2026)](https://doi.org/10.1061/JWRMD5.WRENG-7336); see [`baseline_controllers`](baseline_controllers) for the controller implementations and tuned parameters.
 
 ## Tutorials
 
@@ -135,10 +135,37 @@ The [`tutorials`](tutorials) directory has runnable notebooks for each scenario,
 | [`BayesianOptimization.ipynb`](tutorials/BayesianOptimization.ipynb) | Tuning a controller with Bayesian optimization |
 | [`ReinforcementLearning.ipynb`](tutorials/ReinforcementLearning.ipynb) | Training a deep Q network on _theta_ |
 
-[`baseline_controllers`](baseline_controllers) holds the controller implementations, tuned parameters and analysis scripts behind the accompanying manuscript.
+[`baseline_controllers`](baseline_controllers) holds the controller implementations, tuned parameters and analysis scripts behind [Dantzer et al. (2026)](https://doi.org/10.1061/JWRMD5.WRENG-7336).
 
 Detailed documentation can be found on the [webpage](https://pystorms.netlify.app).
 
 ## Changes
 
 See [`CHANGELOG.md`](CHANGELOG.md). Version 2.0 changes some reported numbers: the _epsilon_ objective now reads the pollutant concentration in the outlet conduit rather than the node upstream of it, and level 3 dropouts report zero rather than noise around zero.
+
+## Citation
+
+If you use pystorms, please cite [Rimer et al. (2023)](https://doi.org/10.1016/j.envsoft.2023.105635). For the version 2 scenarios, the levels or the baseline controllers, also cite [Dantzer et al. (2026)](https://doi.org/10.1061/JWRMD5.WRENG-7336).
+
+```bibtex
+@article{rimer2023pystorms,
+  title={pystorms: A simulation sandbox for the development and evaluation of stormwater control algorithms},
+  author={Rimer, Sara P. and Mullapudi, Abhiram and Troutman, Sara C. and Ewing, Gregory and Bowes, Benjamin D. and Akin, Aaron A. and Sadler, Jeffrey and Kertesz, Ruben and McDonnell, Bryant and Montestruque, Luis and Hathaway, Jon and Goodall, Jonathan L. and Norton, John and Kerkez, Branko},
+  journal={Environmental Modelling \& Software},
+  volume={162},
+  pages={105635},
+  year={2023},
+  doi={10.1016/j.envsoft.2023.105635}
+}
+
+@article{dantzer2026bayesian,
+  title={Bayesian optimization with unknown constraints for the design and real-time control of stormwater systems},
+  author={Dantzer, Travis Adrian and Mullapudi, Abhiram and Kerkez, Branko},
+  journal={Journal of Water Resources Planning and Management},
+  volume={152},
+  number={9},
+  pages={04026029},
+  year={2026},
+  doi={10.1061/JWRMD5.WRENG-7336}
+}
+```
