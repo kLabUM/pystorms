@@ -1,6 +1,7 @@
 """
 Environment abstraction for SWMM.
 """
+
 import warnings
 
 import numpy as np
@@ -333,7 +334,9 @@ class environment:
             return np.array([])
 
         level = self._resolve_level(level)
-        state = np.asarray([self._read(entry) for entry in self.config["states"]], dtype=float)
+        state = np.asarray(
+            [self._read(entry) for entry in self.config["states"]], dtype=float
+        )
 
         if level == "1":
             return state
@@ -474,7 +477,9 @@ class environment:
     def _getNodePollutant(self, ID, pollutant_name=None):
         pollut_quantity = self.sim._model.getNodePollut(ID, tkai.NodePollut.nodeQual)
         pollut_id = self.sim._model.getObjectIDList(tkai.ObjectType.POLLUT.value)
-        pollutants = {pollut_id[i]: pollut_quantity[i] for i in range(0, len(pollut_id))}
+        pollutants = {
+            pollut_id[i]: pollut_quantity[i] for i in range(0, len(pollut_id))
+        }
         if pollutant_name is None:
             return pollutants
         else:
@@ -492,7 +497,9 @@ class environment:
     def _getLinkPollutant(self, ID, pollutant_name=None):
         pollut_quantity = self.sim._model.getLinkPollut(ID, tkai.LinkPollut.linkQual)
         pollut_id = self.sim._model.getObjectIDList(tkai.ObjectType.POLLUT.value)
-        pollutants = {pollut_id[i]: pollut_quantity[i] for i in range(0, len(pollut_id))}
+        pollutants = {
+            pollut_id[i]: pollut_quantity[i] for i in range(0, len(pollut_id))
+        }
         if pollutant_name is None:
             return pollutants
         else:

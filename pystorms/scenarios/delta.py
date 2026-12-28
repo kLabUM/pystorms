@@ -67,7 +67,7 @@ class delta(scenario):
         }
 
         # Additional penalty definition
-        self.max_penalty = 10 ** 6
+        self.max_penalty = 10**6
 
         if self.version == "2":
             # threshold more stringent
@@ -138,7 +138,7 @@ class delta(scenario):
             if attribute == "flooding":
                 __flood = self.env.methods[attribute](ID)
                 if __flood > 0.0:
-                    __performance += 10 ** 6
+                    __performance += 10**6
             # compute penalty for flow out of network above threshold
             if attribute == "flow":
                 __flow = self.env.methods[attribute](ID)
@@ -151,7 +151,7 @@ class delta(scenario):
                 temp = self.depth_thresholds[ID]
                 if ID == "basin_S":
                     if depth > temp[1]:  # flooding value
-                        __performance += 10 ** 6
+                        __performance += 10**6
                     elif depth > temp[0]:
                         __temp = (depth - temp[0]) / (temp[1] - temp[0])
                         __performance += exponentialpenalty(
@@ -161,7 +161,7 @@ class delta(scenario):
                         __performance += 0.0
                 else:
                     if depth > temp[0] or depth < temp[1]:  # flooding value + fish dead
-                        __performance += 10 ** 6
+                        __performance += 10**6
                     elif depth > temp[2]:
                         __temp = (depth - temp[2]) / (temp[0] - temp[2])
                         __performance += exponentialpenalty(

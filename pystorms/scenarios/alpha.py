@@ -114,7 +114,7 @@ class alpha(scenario):
             if attribute == "flooding":
                 __flood = self.env.methods[attribute](ID)
                 if __flood > 0.0:
-                    __performance += __flood * (10 ** 6)
+                    __performance += __flood * (10**6)
             # compute penalty for CSO overflow
             # TODO - decide if we want to have a penalty for negative flow
             if attribute == "flow":

@@ -5,7 +5,7 @@ HERE = os.path.abspath(os.path.dirname(__file__))
 
 
 def load_network(name):
-    r""" returns the path to the desired network.
+    r"""returns the path to the desired network.
 
     Parameters
     ----------
@@ -30,7 +30,7 @@ def load_network(name):
 
 
 def cache_dir():
-    r""" returns the per-user directory pystorms writes run files to.
+    r"""returns the per-user directory pystorms writes run files to.
 
     ``PYSTORMS_CACHE`` overrides the location. Otherwise it is
     ``$XDG_CACHE_HOME/pystorms/networks``, falling back to
@@ -59,7 +59,7 @@ def cache_dir():
 
 
 def derived_network_path(source_path, suffix):
-    r""" returns a writable path for a network derived from *source_path*.
+    r"""returns a writable path for a network derived from *source_path*.
 
     Scenario versions above ``"1"`` are built by rewriting the shipped ``.inp``
     file. The package directory is not writable in a normal install, so the
@@ -84,7 +84,7 @@ def derived_network_path(source_path, suffix):
 
 
 def run_file_paths(inp_path):
-    r""" returns the report and binary output paths for a run of *inp_path*.
+    r"""returns the report and binary output paths for a run of *inp_path*.
 
     SWMM writes a ``.rpt`` and a ``.out`` file for every run. By default they
     land next to the input file, which for the shipped networks is inside the

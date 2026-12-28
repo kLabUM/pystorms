@@ -1,4 +1,5 @@
 """Tests for the version and level keywords added in pystorms 2.0."""
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -69,11 +70,28 @@ def test_theta_version_2_is_harder():
 def test_version_2_reshapes_the_other_scenarios():
     with pystorms.scenarios.alpha(version="2") as env:
         assert env.config["action_space"] == [
-            "Or1", "Or2", "Or3", "Or4", "Or5", "W1", "W2", "W3", "W4", "W5",
+            "Or1",
+            "Or2",
+            "Or3",
+            "Or4",
+            "Or5",
+            "W1",
+            "W2",
+            "W3",
+            "W4",
+            "W5",
         ]
     with pystorms.scenarios.gamma(version="2") as env:
         assert [s[0] for s in env.config["states"]] == [
-            "1", "2", "3", "4", "6", "7", "8", "10", "11",
+            "1",
+            "2",
+            "3",
+            "4",
+            "6",
+            "7",
+            "8",
+            "10",
+            "11",
         ]
         assert "O5" not in env.config["action_space"]
         assert "O9" not in env.config["action_space"]
@@ -308,7 +326,9 @@ def test_link_pollutant_reads_the_link():
             env.step(np.ones(11) * 0.5)
         model = env.env.sim._model
         ids = model.getObjectIDList(tkai.ObjectType.POLLUT.value)
-        expected = model.getLinkPollut("001", tkai.LinkPollut.linkQual)[ids.index("TSS")]
+        expected = model.getLinkPollut("001", tkai.LinkPollut.linkQual)[
+            ids.index("TSS")
+        ]
         assert env.env._getLinkPollutant("001", "TSS") == expected
         assert env.state()[-1] == expected
 

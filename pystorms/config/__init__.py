@@ -5,7 +5,7 @@ HERE = os.path.abspath(os.path.dirname(__file__))
 
 
 def load_config(name):
-    r""" returns the path to the desired network.
+    r"""returns the path to the desired network.
 
     Parameters
     ----------

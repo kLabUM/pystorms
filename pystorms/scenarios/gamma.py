@@ -99,7 +99,7 @@ class gamma(scenario):
             if attribute == "flooding":
                 __flood = self.env.methods[attribute](ID)
                 if __flood > 0.0:
-                    __performance += 10 ** 6
+                    __performance += 10**6
             elif attribute == "flow":
                 __target = self._performormance_threshold
                 __performance += threshold(
@@ -109,7 +109,7 @@ class gamma(scenario):
             elif done and attribute == "depthN":
                 __depth = self.env.methods[attribute](ID)
                 if __depth > 0.10:
-                    __performance += 7 * 10 ** 5
+                    __performance += 7 * 10**5
 
         # Record the _performormance
         self.data_log["performance_measure"].append(__performance)

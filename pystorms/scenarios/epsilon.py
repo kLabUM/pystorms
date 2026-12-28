@@ -50,7 +50,9 @@ class epsilon(scenario):
 
         if self.version == "2":
             # make the threshold more stringent
-            self._performormance_threshold = self._performormance_threshold * (7.0 / 10.0)
+            self._performormance_threshold = self._performormance_threshold * (
+                7.0 / 10.0
+            )
 
             model = swmmio.Model(self.config["swmm_input"])
             # extend the event to the middle of February
@@ -101,15 +103,17 @@ class epsilon(scenario):
             if attribute == "flooding":
                 flood = self.env.methods[attribute](ID)
                 if flood > 0.0:
-                    __performance += 10 ** 9
+                    __performance += 10**9
             elif attribute == "loading":
                 pollutantLoading = (
                     self.env.methods["pollutantL"](ID, "TSS")
                     * self.env.methods["flow"](ID)
                     * 28.3168
-                    / (10 ** 6)
+                    / (10**6)
                 )
-                __performance += threshold(pollutantLoading, self._performormance_threshold)
+                __performance += threshold(
+                    pollutantLoading, self._performormance_threshold
+                )
 
         # Record the _performormance
         self.data_log["performance_measure"].append(__performance)
@@ -129,7 +133,7 @@ class epsilon(scenario):
                     self.env.methods["pollutantL"](ID, "TSS")
                     * self.env.methods["flow"](ID)
                     * 28.3168
-                    / (10 ** 6)
+                    / (10**6)
                 )
                 self.data_log[attribute][ID].append(pollutantLoading)
             else:

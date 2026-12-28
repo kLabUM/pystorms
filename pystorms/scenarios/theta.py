@@ -99,7 +99,7 @@ class theta(scenario):
             if attribute == "flooding":
                 __flood = self.env.methods[attribute](ID)
                 if __flood > 0.0:
-                    __performance += 10 ** 6
+                    __performance += 10**6
             if attribute == "flow":
                 __flow = self.env.methods[attribute](ID)
                 __performance = threshold(
