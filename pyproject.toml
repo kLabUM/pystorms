@@ -53,3 +53,11 @@ version = { attr = "pystorms.__version__" }
 
 [tool.setuptools.package-data]
 pystorms = ["networks/*.inp", "config/*.yaml"]
+
+[tool.ruff.lint]
+# pyflakes only. Formatting is black's job
+select = ["F"]
+
+[tool.ruff.lint.per-file-ignores]
+# the package namespace is built from star imports and re-exports
+"__init__.py" = ["F401", "F403"]

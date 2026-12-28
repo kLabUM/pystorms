@@ -272,7 +272,6 @@ def test_stuck_actuator_holds_its_position():
     env = build_with_fault("2", "actuator_schedule")
     with env:
         asset, stuck, fix = first_fault(env.env.actuator_schedule)
-        index = env.config["action_space"].index(asset)
         inside, followed = [], 0
         step, done = 0, False
         while not done:
