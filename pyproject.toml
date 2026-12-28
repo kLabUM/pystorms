@@ -55,7 +55,7 @@ version = { attr = "pystorms.__version__" }
 pystorms = ["networks/*.inp", "config/*.yaml"]
 
 [tool.ruff.lint]
-# pyflakes only. Formatting is black's job
+# pyflakes only. Layout is ruff format's job
 select = ["F"]
 
 [tool.ruff.lint.per-file-ignores]

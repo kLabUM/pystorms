@@ -11,8 +11,8 @@ on:
     branches: [ master ]
 
 jobs:
-  # Versions are pinned so that a new formatter release cannot fail the build.
-  # To reproduce locally: uvx black==26.12.0 pystorms tests
+  # ruff is pinned so that a new release cannot fail the build.
+  # To reproduce locally: uvx ruff==0.17.8 format pystorms tests
   style:
     name: Code style
     runs-on: ubuntu-latest
@@ -22,10 +22,10 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@v10.0.1
 
-    - name: Check formatting with black
-      run: uvx black==26.12.0 --check --diff pystorms tests
+    - name: Check formatting
+      run: uvx ruff==0.17.8 format --check --diff pystorms tests
 
-    - name: Check for unused and undefined names with ruff
+    - name: Check for unused and undefined names
       run: uvx ruff==0.17.8 check pystorms tests
 
   test:

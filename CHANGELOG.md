@@ -59,8 +59,8 @@ described on the [GitHub releases page](https://github.com/kLabUM/pystorms/relea
 - Continuous integration runs on uv managed interpreters across Linux, macOS
   and Windows, and releases are published to PyPI through trusted publishing
   on tag pushes.
-- The package and tests are formatted with black, and continuous integration
-  checks the formatting and runs pyflakes through ruff.
+- The package and tests are formatted with ruff, and continuous integration
+  checks the formatting and runs ruff's pyflakes rules.
 - Fixed out of range infiltration parameters in the _delta_ network.
 - The project website moved from GitHub hosting at pystorms.org to Netlify, at
   https://pystorms.netlify.app. Links in the README and the package metadata
