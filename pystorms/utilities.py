@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 
 
 def append_rainfall(
@@ -47,7 +48,7 @@ def append_rainfall(
                         rainfall_source.index[i].hour,
                         rainfall_source.index[i].minute,
                         rainfall_source.index[i].second,
-                        rainfall_source[i],
+                        rainfall_source.iloc[i],
                     )
                 )
     return path_to_file
@@ -120,7 +121,7 @@ def threshold(value, target=0.10, scaling=1.0):
     return performance
 
 
-def exponentialpenalty(value, max_penalty=10 ** 6, scaling=1.0):
+def exponentialpenalty(value, max_penalty=10**6, scaling=1.0):
     r"""
 
     measure the deviation from flow
@@ -143,13 +144,13 @@ def exponentialpenalty(value, max_penalty=10 ** 6, scaling=1.0):
 
     """
     performance = 0.0
-    performance += scaling * (((max_penalty + 1) ** value)  - 1)
+    performance += scaling * (((max_penalty + 1) ** value) - 1)
     return performance
 
 
 def _to_dataframe(data_log):
     r"""
-    
+
     convert environment data log to dataframe
 
     Parameters
@@ -163,9 +164,10 @@ def _to_dataframe(data_log):
         dict of dataframes
     """
     data_dataframe = {}
-    time_index = data_log['simulation_time']
+    time_index = data_log["simulation_time"]
     for attribute in data_log.keys():
-        if attribute != 'simulation_time':
-            data_dataframe[attribute] = pd.DataFrame(index=time_index,
-                                                     data=data_log[attribute])
-    return dataframe
+        if attribute != "simulation_time":
+            data_dataframe[attribute] = pd.DataFrame(
+                index=time_index, data=data_log[attribute]
+            )
+    return data_dataframe

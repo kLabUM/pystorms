@@ -1,9 +1,11 @@
-from pystorms.environment import environment
-from pystorms.networks import load_network
+from pystorms.environment import environment, validate_level
+from pystorms.networks import load_network, derived_network_path
 from pystorms.config import load_config
 from pystorms.scenarios import scenario
+from pystorms.scenarios.scenario import validate_version
 from pystorms.utilities import threshold, exponentialpenalty
 import yaml
+import swmmio
 
 
 class delta(scenario):
@@ -13,8 +15,18 @@ class delta(scenario):
 
     Parameters
     ----------
-    config : yaml configuration file
-        physical attributes of the network.
+    version : str
+        ``"1"`` is the scenario as published. ``"2"`` tightens the outflow
+        threshold, extends the event by three days, scales the rainfall up by
+        30 percent, removes the downstream conduit restrictions and the
+        uncontrollable subcatchment flooding, and fixes the routing step at
+        five seconds.
+    level : str
+        difficulty level of the instrumentation, see
+        :class:`pystorms.environment.environment`
+    seed : int, optional
+        seeds the faults drawn for levels 2 and 3 so that they repeat.
+        Left as None, they come from numpy's global random state
 
     Methods
     ----------
@@ -35,9 +47,13 @@ class delta(scenario):
 
     """
 
-    def __init__(self):
+    def __init__(self, version="1", level="1", seed=None):
+        self.version = validate_version(version, ("1", "2"), "delta")
+        self.level = validate_level(level)
+
         # Network configuration
-        self.config = yaml.load(open(load_config("delta"), "r"), yaml.FullLoader)
+        with open(load_config("delta"), "r") as fh:
+            self.config = yaml.load(fh, yaml.FullLoader)
         self.config["swmm_input"] = load_network(self.config["name"])
 
         self.threshold = 12.0
@@ -51,10 +67,46 @@ class delta(scenario):
         }
 
         # Additional penalty definition
-        self.max_penalty = 10 ** 6
+        self.max_penalty = 10**6
+
+        if self.version == "2":
+            # threshold more stringent
+            self.threshold = 0.5
+
+            model = swmmio.Model(self.config["swmm_input"])
+            # extend end date
+            model.inp.options.loc["END_DATE", "Value"] = "4/27/2016"
+            # remove downstream structural flow limitation
+            model.inp.xsections.loc["conduit_Eup", "Geom1"] = 5.0
+            model.inp.xsections.loc["conduit_Edown", "Geom1"] = 5.0
+            # eliminate uncontrollable subcatchment flooding
+            model.inp.xsections.loc["conduit_Csc", "Geom1"] = 3.0
+            model.inp.xsections.loc["conduit_N1sc", "Geom1"] = 3.0
+
+            # fixed five second routing step, so every run has the same number of steps
+            model.inp.options.loc["VARIABLE_STEP", "Value"] = "0.00"
+            model.inp.options.loc["ROUTING_STEP", "Value"] = "0:00:05"
+
+            # the initial moisture deficit is given as 4.0 for most subcatchments,
+            # which is out of range. Assume the decimal point slipped.
+            for subcatch in model.inp.infiltration.index:
+                if model.inp.infiltration.loc[subcatch, "IMDmax"] > 1.0:
+                    model.inp.infiltration.loc[subcatch, "IMDmax"] = 0.4
+
+            # increase all rainfall intensities
+            # the Value column is stored as text, so scale in float and write back as text
+            model.inp.timeseries.loc[:, "Value"] = (
+                1.3 * model.inp.timeseries["Value"].astype(float)
+            ).astype(str)
+
+            derived = derived_network_path(self.config["swmm_input"], "v2")
+            model.inp.save(derived)
+            self.config["swmm_input"] = derived
 
         # Create the environment based on the physical parameters
-        self.env = environment(self.config, ctrl=True)
+        self.env = environment(
+            self.config, ctrl=True, version=self.version, level=self.level, seed=seed
+        )
 
         # Create an object for storing the data points
         self.data_log = {
@@ -62,16 +114,17 @@ class delta(scenario):
             "depthN": {},
             "flow": {},
             "flooding": {},
-            "simulation_time": []
+            "simulation_time": [],
         }
 
         # Data logger for storing _performance data
         for ID, attribute in self.config["performance_targets"]:
             self.data_log[attribute][ID] = []
 
-    def step(self, actions=None, log=True):
+    def step(self, actions=None, log=True, level=None, version=None):
+        # version is accepted for backwards compatibility and ignored
         # Implement the actions and take a step forward
-        done = self.env.step(actions)
+        done = self.env.step(actions, level=level)
 
         # Log the flows in the networks
         if log:
@@ -85,7 +138,7 @@ class delta(scenario):
             if attribute == "flooding":
                 __flood = self.env.methods[attribute](ID)
                 if __flood > 0.0:
-                    __performance += 10 ** 6
+                    __performance += 10**6
             # compute penalty for flow out of network above threshold
             if attribute == "flow":
                 __flow = self.env.methods[attribute](ID)
@@ -98,7 +151,7 @@ class delta(scenario):
                 temp = self.depth_thresholds[ID]
                 if ID == "basin_S":
                     if depth > temp[1]:  # flooding value
-                        __performance += 10 ** 6
+                        __performance += 10**6
                     elif depth > temp[0]:
                         __temp = (depth - temp[0]) / (temp[1] - temp[0])
                         __performance += exponentialpenalty(
@@ -108,7 +161,7 @@ class delta(scenario):
                         __performance += 0.0
                 else:
                     if depth > temp[0] or depth < temp[1]:  # flooding value + fish dead
-                        __performance += 10 ** 6
+                        __performance += 10**6
                     elif depth > temp[2]:
                         __temp = (depth - temp[2]) / (temp[0] - temp[2])
                         __performance += exponentialpenalty(

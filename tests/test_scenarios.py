@@ -73,7 +73,7 @@ def test_gamma():
     done = False
     while not done:
         done = env.step(np.zeros(11))
-    assert env.performance() > 10 ** 5
+    assert env.performance() > 10**5
 
 
 def test_theta():

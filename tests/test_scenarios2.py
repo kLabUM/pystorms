@@ -1,5 +1,4 @@
 import pystorms
-import numpy as np
 import pytest
 
 
