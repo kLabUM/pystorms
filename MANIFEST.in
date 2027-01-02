@@ -1,2 +1,3 @@
 include CHANGELOG.md
 include tests/conftest.py
+recursive-include baseline_controllers *.py *.md optimal_*.txt *performance_summary.csv
