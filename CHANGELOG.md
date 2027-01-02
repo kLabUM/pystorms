@@ -3,7 +3,7 @@
 All notable changes to pystorms are recorded here. Earlier releases are
 described on the [GitHub releases page](https://github.com/kLabUM/pystorms/releases).
 
-## Unreleased
+## 2.0.1 - 2027-01-02
 
 ### Added
 
