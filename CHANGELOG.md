@@ -3,7 +3,7 @@
 All notable changes to pystorms are recorded here. Earlier releases are
 described on the [GitHub releases page](https://github.com/kLabUM/pystorms/releases).
 
-## 2.0.0 - 2026-09-12
+## 2.0.0 - 2027-01-01
 
 ### Added
 
@@ -26,7 +26,8 @@ described on the [GitHub releases page](https://github.com/kLabUM/pystorms/relea
   closed and the next scenario built in the same process.
 - `pystorms.networks.cache_dir()` and `run_file_paths()` helpers.
 - The controller implementations, tuned parameters and analysis scripts behind
-  the accompanying manuscript, under `baseline_controllers/`.
+  [Dantzer et al. (2026)](https://doi.org/10.1061/JWRMD5.WRENG-7336), under
+  `baseline_controllers/`.
 - `tutorials/Versions_and_Levels.ipynb`.
 - Tests for versions, levels, dict actions, scenario lifetime and utilities.
 - A changelog.
