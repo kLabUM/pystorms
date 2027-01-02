@@ -53,7 +53,7 @@ import pystorms
 import numpy as np
 
 # Define your awesome controller.
-# Hold water back until a basin is more than half full, then release.
+# Hold water back until a basin is more than 0.5 m deep, then open its valve halfway.
 def controller(state, trigger=0.5, opening=0.5):
     actions = np.zeros(len(state))
     actions[state > trigger] = opening
@@ -122,7 +122,33 @@ env = pystorms.scenarios.theta(level="3", seed=42)
 
 Without `seed` they are drawn from numpy's global random state, and `np.random.seed(42)` before building the scenario gives the same faults as `seed=42`.
 
-The version 2 scenarios, the difficulty levels and a set of baseline controllers are described in [Dantzer et al. (2026)](https://doi.org/10.1061/JWRMD5.WRENG-7336); see [`baseline_controllers`](baseline_controllers) for the controller implementations and tuned parameters.
+The version 2 scenarios and the difficulty levels are described in [Dantzer et al. (2026)](https://doi.org/10.1061/JWRMD5.WRENG-7336).
+
+## Control algorithms in this repository
+
+pystorms itself only provides the scenarios. The control logic below ships alongside it as worked examples you can run, copy and compare your own controller against. Every one of them uses the same loop as the [example](#example) above: read `env.state()`, choose valve openings between 0 and 1, call `env.step(actions)`.
+
+A scenario is one stormwater network, one storm and one objective, named with a Greek letter. `env.performance()` returns its score, a penalty that adds up over the event (for example for flooding or for flow above a limit), so lower is better. Each scenario's network and objective are introduced in its notebook, `tutorials/Scenario_<Name>.ipynb`.
+
+| Control logic | Kind | What it does | Scenarios | Where |
+| --- | --- | --- | --- | --- |
+| Uncontrolled | Reference | Leaves every valve fully open. Every other result is compared to this. | all | each scenario notebook, [`baseline_controllers`](baseline_controllers) |
+| Threshold rule | Rule | Holds water back until a basin passes a trigger depth, then opens the valve to a set position. | theta | [`RuleBasedControl.ipynb`](tutorials/RuleBasedControl.ipynb) |
+| Constant flow | Rule | Each valve tries to release a fixed, tuned target flow. | theta, alpha, gamma, epsilon | [`baseline_controllers`](baseline_controllers) |
+| Equal filling degree | Feedback | Basins that are fuller than the network average release more, so storage fills evenly. | Tuned baselines: theta, alpha, gamma, epsilon. Notebook examples: theta, gamma, delta, zeta. | [`baseline_controllers`](baseline_controllers) for the tuned baselines; the [theta](tutorials/Scenario_Theta.ipynb), [gamma](tutorials/Scenario_Gamma.ipynb), [delta](tutorials/Scenario_Delta.ipynb) and [zeta](tutorials/Scenario_Zeta.ipynb) notebooks for the examples |
+| Structural | Static | No real-time control: orifices fully open and weirs fixed at tuned positions. | alpha | [`baseline_controllers`](baseline_controllers) |
+| Static plus rule | Rule | Weirs fixed at tuned positions, and one valve that opens with the depth in a basin. | delta | [`baseline_controllers`](baseline_controllers) |
+| Proportional outflow | Feedback | Static plus rule, and the weirs also open or close in proportion to the spare flow capacity at the outlet. | delta | [`baseline_controllers`](baseline_controllers) |
+| Fixed valve settings | Static | Sets four valves to fixed positions for the whole event (`bc_control` in the notebook). | zeta | [`Scenario_Zeta.ipynb`](tutorials/Scenario_Zeta.ipynb) |
+| Replayed MPC schedule | Precomputed | Applies a timed schedule of settings that a model predictive controller computed beforehand. The MPC itself is not included. | beta | [`Scenario_Beta.ipynb`](tutorials/Scenario_Beta.ipynb) |
+| Bayesian optimization | Tuning method | Not a controller on its own: it searches for the valve settings or controller parameters that score best. | gamma, epsilon, and all five baseline scenarios | [`BayesianOptimization.ipynb`](tutorials/BayesianOptimization.ipynb), [`Scenario_Epsilon.ipynb`](tutorials/Scenario_Epsilon.ipynb), `optimize_parameters.py` in [`baseline_controllers`](baseline_controllers) |
+| Reinforcement learning | Learning | A deep Q network learns valve actions by trial and error. Needs PyTorch. | theta | [`ReinforcementLearning.ipynb`](tutorials/ReinforcementLearning.ipynb) |
+
+### Baseline controllers
+
+The rows that point to [`baseline_controllers`](baseline_controllers) are the tuned reference controllers from [Dantzer et al. (2026)](https://doi.org/10.1061/JWRMD5.WRENG-7336). Their parameters are already tuned and stored in the repository, so you can run them as they are and use their scores as the numbers to beat. The folder is in the GitHub repository, not in the `pip` package.
+
+[`baseline_controllers/README.md`](baseline_controllers/README.md) explains each controller, lists which one runs on which scenario, and walks through running one in four steps.
 
 ## Tutorials
 
@@ -135,13 +161,15 @@ The [`tutorials`](tutorials) directory has runnable notebooks for each scenario,
 | [`BayesianOptimization.ipynb`](tutorials/BayesianOptimization.ipynb) | Tuning a controller with Bayesian optimization |
 | [`ReinforcementLearning.ipynb`](tutorials/ReinforcementLearning.ipynb) | Training a deep Q network on _theta_ |
 
-[`baseline_controllers`](baseline_controllers) holds the controller implementations, tuned parameters and analysis scripts behind [Dantzer et al. (2026)](https://doi.org/10.1061/JWRMD5.WRENG-7336).
-
 Detailed documentation can be found on the [webpage](https://pystorms.netlify.app).
 
 ## Changes
 
 See [`CHANGELOG.md`](CHANGELOG.md). Version 2.0 changes some reported numbers: the _epsilon_ objective now reads the pollutant concentration in the outlet conduit rather than the node upstream of it, and level 3 dropouts report zero rather than noise around zero.
+
+## License
+
+pystorms is released under the GNU General Public License, version 3 (`GPL-3.0-only`); see [`LICENSE`](LICENSE). Releases 0.1.1 to 1.0.0 were tagged LGPLv3 on PyPI through a packaging error. The `LICENSE` file has always been the GPL, and it is the license that applies.
 
 ## Citation
 
