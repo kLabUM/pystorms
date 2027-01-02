@@ -14,6 +14,7 @@ authors = [
   { name = "Abhiram Mullapudi", email = "abhiramm@umich.edu" },
   { name = "Sara C. Troutman", email = "stroutm@umich.edu" },
   { name = "Sara Rimer" },
+  { name = "Travis Adrian Dantzer" },
   { name = "Branko Kerkez" },
 ]
 keywords = ["stormwater", "swmm", "control", "benchmark", "reinforcement learning"]
