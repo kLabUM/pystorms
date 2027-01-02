@@ -315,9 +315,11 @@ for parameter in tuning_values:
 
     if plot:
         # if there are any na values in states or weir_heads32, linearly interpolate over them
-        states.interpolate(method="time", axis="index", inplace=True)
-        weir_heads32.interpolate(method="time", axis="index", inplace=True)
-        actions.interpolate(method="time", axis="index", inplace=True)
+        states = states.astype(float).interpolate(method="time", axis="index")
+        weir_heads32 = weir_heads32.astype(float).interpolate(
+            method="time", axis="index"
+        )
+        actions = actions.astype(float).interpolate(method="time", axis="index")
 
         plots_high = max(len(env.config["action_space"]), len(env.config["states"]))
         fig, axes = plt.subplots(plots_high, 2, figsize=(10, 2 * plots_high))

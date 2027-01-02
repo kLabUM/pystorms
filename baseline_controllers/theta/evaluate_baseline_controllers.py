@@ -207,7 +207,7 @@ for idx in range(len(env.config["action_space"])):
 
 # plot the depths
 for idx in range(len(env.config["states"])):
-    axes[idx, 1].plot(depths.iloc[:, idx], label=env.config["states"][idx])
+    axes[idx, 1].plot(depths.iloc[:, idx], label=str(env.config["states"][idx]))
     # axes[idx,1].axhline(y=depth_threshold, color='r', linestyle='-')
     axes[idx, 1].set_ylabel("depth (m)")
     axes[idx, 1].set_xlabel("time")
