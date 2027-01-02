@@ -3,6 +3,34 @@
 All notable changes to pystorms are recorded here. Earlier releases are
 described on the [GitHub releases page](https://github.com/kLabUM/pystorms/releases).
 
+## Unreleased
+
+### Added
+
+- Travis Adrian Dantzer to the package authors.
+- A table of the control algorithms implemented in the repository, in the
+  README, and a step by step guide to the baseline controllers in
+  `baseline_controllers/README.md`.
+- `baseline_controllers/` in the source distribution.
+
+### Changed
+
+- The `baseline_controllers/` scripts are formatted with ruff, and their
+  unused imports are removed.
+
+### Fixed
+
+- License statement. pystorms is licensed under the GNU General Public
+  License, version 3, as the `LICENSE` file has said since 2019.
+  Releases 0.1.1 to 1.0.0 were tagged LGPLv3 on PyPI through a packaging
+  error; 2.0.0 and later declare `GPL-3.0-only`. The README now says so.
+- `baseline_controllers/theta/evaluate_baseline_controllers.py` stopped while
+  plotting with current matplotlib releases, which reject a tuple as a legend
+  label.
+- The alpha, gamma, delta and epsilon evaluation scripts stopped before
+  drawing their figures with pandas 3, which does not interpolate object
+  columns.
+
 ## 2.0.0 - 2027-01-01
 
 ### Added
